@@ -7,7 +7,14 @@ authors = [
     { name = "Tamvey", email = "sharov.matveya@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "kagglehub>=1.0.2",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.4",
+    "pillow>=13.0.0",
+    "torch>=2.14.1",
+    "torch-vision>=0.1.6.dev0",
+]
 
 [project.scripts]
 diffusion-models = "diffusion_models:main"
