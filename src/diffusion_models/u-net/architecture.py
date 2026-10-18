@@ -46,7 +46,9 @@ class Up(nn.Module):
         super().__init__()
 
         self.ops = nn.ModuleList()
-        self.ops.append(nn.ConvTranspose2d() if use_transpose else nn.Upsample(scale_factor=2, mode="nearest"))
+        self.ops.append(
+            nn.ConvTranspose2d(in_channels, in_channels, kernel_size=2, stride=2) if use_transpose else nn.Upsample(scale_factor=2, mode="nearest")
+        )
         self.ops.append(DoubleConv(2 * in_channels, out_channels))
 
     def forward(self, x, input_tensor):
@@ -60,7 +62,7 @@ class Up(nn.Module):
 
 
 class UNet(nn.Module):
-    def __init__(self, in_channels=1, out_channels=2, start_channels=64, depth=2):
+    def __init__(self, in_channels=1, out_channels=2, start_channels=64, depth=2, use_transpose=False):
         super().__init__()
 
         self.start_channels = start_channels
@@ -87,11 +89,11 @@ class UNet(nn.Module):
             if i != 0:
                 self.up.append(Up(in_channels=self.start_channels*2**(i),
                     out_channels=self.start_channels*2**(i - 1),
-                    use_transpose=False)) 
+                    use_transpose=use_transpose)) 
             else:
                 self.up.append(Up(in_channels=self.start_channels,
                     out_channels=out_channels,
-                    use_transpose=False))
+                    use_transpose=use_transpose))
 
     def forward(self, x):
         results = [[None, x]]

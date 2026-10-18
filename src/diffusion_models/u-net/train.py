@@ -13,11 +13,12 @@ def parse_args():
     p = argparse.ArgumentParser()
 
     # model params
-    p.add_argument("--ckpt", default="checkpoints/unet_last.pt")
+    p.add_argument("--ckpt", default=None, type=str)
     p.add_argument("--in_ch", default=3, type=int)
     p.add_argument("--out_ch", default=3, type=int)
     p.add_argument("--start_ch", default=64, type=int)
     p.add_argument("--depth", default=3, type=int)
+    p.add_argument("--transpose", default=False, type=bool)
 
     # labels
     p.add_argument("--label_filename", default="trainval.txt")
@@ -47,7 +48,12 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
 
-    model = UNet(in_channels=arg.in_ch, out_channels=arg.out_ch, start_channels=arg.start_ch, depth=arg.depth).to(device)
+    model = UNet(
+        in_channels=arg.in_ch, 
+        out_channels=arg.out_ch, 
+        start_channels=arg.start_ch, 
+        depth=arg.depth, 
+        use_transpose=arg.transpose).to(device)
 
     ckpt = None
     optim = torch.optim.AdamW(params=model.parameters())
@@ -58,7 +64,8 @@ def main():
         if ckpt != None and arg.in_ch == ckpt["config"]["in_channels"] and \
             arg.out_ch == ckpt["config"]["out_channels"] and \
             arg.start_ch == ckpt["config"]["start_channels"] and \
-            arg.depth == ckpt["config"]["depth"]:
+            arg.depth == ckpt["config"]["depth"] and \
+            arg.transpose == ckpt["config"]["transpose"]:
 
             print(f"Loaded checkpoint: {arg.ckpt}")
             model.load_state_dict(ckpt["model"])
@@ -100,7 +107,8 @@ def main():
                     "in_channels" : arg.in_ch, 
                     "out_channels" : arg.out_ch, 
                     "start_channels" : arg.start_ch, 
-                    "depth" : arg.depth
+                    "depth" : arg.depth, 
+                    "transpose" : arg.transpose
                 }
             }, "checkpoints/unet_last.pt")
 

@@ -63,7 +63,8 @@ def main():
             in_channels=ckpt["config"]["in_channels"], 
             out_channels=ckpt["config"]["out_channels"], 
             start_channels=ckpt["config"]["start_channels"], 
-            depth=ckpt["config"]["depth"]).to(device)
+            depth=ckpt["config"]["depth"],
+            use_transpose=ckpt["config"]["transpose"]).to(device)
         model.load_state_dict(ckpt["model"])
     except Exception as e:
         raise Exception("Could not create model")
