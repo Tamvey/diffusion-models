@@ -14,6 +14,7 @@ class DoubleConv(nn.Module):
                 padding=1
             ),
             nn.ReLU(),
+            nn.BatchNorm2d(num_features=out_channels),
             nn.Conv2d(
                 in_channels=out_channels,
                 out_channels=out_channels,
@@ -21,6 +22,7 @@ class DoubleConv(nn.Module):
                 padding=1
             ),
             nn.ReLU(),
+            nn.BatchNorm2d(num_features=out_channels)
         )
 
     def forward(self, x):
