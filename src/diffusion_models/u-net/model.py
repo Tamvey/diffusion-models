@@ -114,10 +114,10 @@ class Model:
 
             if avg_loss < best_loss:
                 best_loss = avg_loss
-                self._save_checkpoint(epoch)
+                self._save_checkpoint(epoch, "checkpoints/unet_best.pt")
                 print(f"Checkpoint saved (loss={avg_loss:.4f})")
 
-            self._save_checkpoint(epoch, "checkpoints/unet_last.pt")
+            self._save_checkpoint(epoch, self.arg.ckpt)
         return RunResults(
             loss=self.val_loss, 
             iou=self.val_iou,
@@ -125,7 +125,7 @@ class Model:
             filename="unet_val_results.png"
         )
 
-    def _save_checkpoint(self, epoch, filename="checkpoints/unet_best.pt"):
+    def _save_checkpoint(self, epoch, filename):
         import os
         os.makedirs("checkpoints", exist_ok=True)
         tr.save({

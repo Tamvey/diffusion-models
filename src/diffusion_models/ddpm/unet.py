@@ -15,7 +15,7 @@ class SinusoidalPositionEmbeddings(nn.Module):
         # better to log to create high and low F
         max_num = math.log(1e4) 
         one_step = max_num / (half_dims - 1)
-        arange = torch.arange(half_dims) * -one_step
+        arange = torch.exp(torch.arange(half_dims, device=time.device) * -one_step)
         tmp = time[:, None].float() * arange[None, :]
         return torch.concat((tmp.sin(), tmp.cos()), dim=1)
 
@@ -27,6 +27,7 @@ class DoubleConv(nn.Module):
             nn.SiLU(),
             nn.Linear(time_emb_dim, out_channels) 
         )
+        groups = 2 if out_channels % 2 == 0 else 1
 
         self.convs = nn.Sequential(
             nn.Conv2d(
@@ -35,7 +36,7 @@ class DoubleConv(nn.Module):
                 kernel_size=3,
                 padding=1
             ),
-            nn.GroupNorm(2, out_channels),
+            nn.GroupNorm(groups, out_channels),
             nn.SiLU(),
             nn.Conv2d(
                 in_channels=out_channels,
@@ -43,7 +44,7 @@ class DoubleConv(nn.Module):
                 kernel_size=3,
                 padding=1
             ),
-            nn.GroupNorm(2, out_channels),
+            nn.GroupNorm(groups, out_channels),
             nn.SiLU(),
         )
 
@@ -97,7 +98,7 @@ class Up(nn.Module):
 
 
 class UNet(nn.Module):
-    def __init__(self, in_channels=1, out_channels=2, start_channels=64, depth=2, time_emb_dim=128, use_transpose=False):
+    def __init__(self, in_channels=3, out_channels=3, start_channels=64, depth=2, time_emb_dim=128, use_transpose=False):
         super().__init__()
 
         self.start_channels = start_channels
@@ -106,7 +107,7 @@ class UNet(nn.Module):
         self.time_mlp = nn.Sequential(
             SinusoidalPositionEmbeddings(time_emb_dim),
             nn.Linear(time_emb_dim, time_emb_dim),
-            nn.ReLU()
+            nn.SiLU()
         )
 
         self.down = nn.ModuleList(
@@ -137,9 +138,11 @@ class UNet(nn.Module):
                     use_transpose=use_transpose)) 
             else:
                 self.up.append(Up(in_channels=self.start_channels,
-                    out_channels=out_channels,
+                    out_channels=self.start_channels,
                     time_emb_dim=time_emb_dim,
                     use_transpose=use_transpose))
+
+        self.out_conv = nn.Conv2d(self.start_channels, out_channels, kernel_size=1)
 
     def forward(self, x, t):
         t_emb = self.time_mlp(t)
@@ -156,4 +159,4 @@ class UNet(nn.Module):
         for i, up in enumerate(self.up):
             to_return = up(to_return, results[self.depth - 1 - i][0], t_emb)
 
-        return to_return
+        return self.out_conv(to_return)
