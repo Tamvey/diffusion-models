@@ -1,5 +1,5 @@
 from .unet import UNet
-from .utils import RunResults
+from ..utils import RunResults, count_iou
 
 import torch as tr 
     
@@ -64,7 +64,7 @@ class Model:
                 total_loss += err.item() * batch_size
                 total_samples += batch_size
 
-                total_iou += self.count_iou(pred, y) * batch_size
+                total_iou += count_iou(pred, y) * batch_size
 
                 preds = tr.unbind(pred, dim=0)
                 ys = tr.unbind(y, dim=0)
@@ -79,7 +79,7 @@ class Model:
             iou=avg_iou,
             examples=examples,
             path=self.arg.path,
-            filename="examples.png"
+            filename="unet_examples.png"
         )
     
     def train(self, dl_train, dl_val) -> RunResults:
@@ -116,31 +116,16 @@ class Model:
                 best_loss = avg_loss
                 self._save_checkpoint(epoch)
                 print(f"Checkpoint saved (loss={avg_loss:.4f})")
+
+            self._save_checkpoint(epoch, "checkpoints/unet_last.pt")
         return RunResults(
             loss=self.val_loss, 
             iou=self.val_iou,
             path=self.arg.path,
-            filename="val_results.png"
+            filename="unet_val_results.png"
         )
 
-    def count_iou(self, pred, y, num_classes=3):
-        pred_labels = tr.argmax(pred, dim=1)  # [N, H, W]
-        
-        ious = []
-        for cls in range(num_classes):
-            pred_mask = (pred_labels == cls)  
-            true_mask = (y == cls)
-            
-            intersection = (pred_mask & true_mask).sum().item()  
-            union = (pred_mask | true_mask).sum().item()          
-            
-            if union == 0:
-                continue 
-            ious.append(intersection / union)
-        
-        return sum(ious) / len(ious) if ious else 0.0
-
-    def _save_checkpoint(self, epoch):
+    def _save_checkpoint(self, epoch, filename="checkpoints/unet_best.pt"):
         import os
         os.makedirs("checkpoints", exist_ok=True)
         tr.save({
@@ -156,4 +141,4 @@ class Model:
                 "depth": self.arg.depth,
                 "transpose": self.arg.transpose,
             },
-        }, "checkpoints/unet_last.pt")
+        }, filename)

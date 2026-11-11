@@ -1,6 +1,6 @@
 from .oxford_loader import *
 from .model import Model
-from .utils import reflect_study_results
+from ..utils import reflect_study_results
 
 import os 
 import torch 

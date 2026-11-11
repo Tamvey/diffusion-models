@@ -1,6 +1,6 @@
 from .oxford_loader import *
 from .model import Model
-from .utils import segmentation_example
+from ..utils import segmentation_example
 
 import os 
 import torch 
