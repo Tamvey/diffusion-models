@@ -102,6 +102,55 @@ def save_image_grid(images, path, filename="samples.png", nrow=8, title=None):
     plt.close(fig)
 
 
+def save_reconstruction_grid(
+    originals,
+    noisy,
+    estimates,
+    reconstructions,
+    path,
+    filename="reconstruction.png",
+    timestep=None,
+    epoch=None,
+):
+    originals = originals.detach().cpu()
+    noisy = noisy.detach().cpu()
+    estimates = estimates.detach().cpu()
+    reconstructions = reconstructions.detach().cpu()
+
+    columns = [
+        ("Оригинал", originals),
+        (f"Шум t={timestep}" if timestep is not None else "Шум", noisy),
+        ("Оценка x₀", estimates),
+        ("Восстановление", reconstructions),
+    ]
+
+    n = originals.size(0)
+    fig, axes = plt.subplots(
+        n, len(columns), figsize=(2.4 * len(columns), 2.4 * n), squeeze=False
+    )
+    for i in range(n):
+        for j, (title, images) in enumerate(columns):
+            ax = axes[i][j]
+            image = ((images[i] + 1) / 2).clamp(0, 1).permute(1, 2, 0).numpy()
+            if image.shape[2] == 1:
+                image = image[..., 0]
+            ax.imshow(image)
+            ax.axis("off")
+            if i == 0:
+                ax.set_title(title, fontsize=11)
+
+    title = "DDPM: оригинал -> зашумление -> восстановление"
+    if epoch is not None:
+        title += f" (epoch {epoch})"
+    fig.suptitle(title, fontsize=13)
+
+    plt.tight_layout()
+    path_to_save = Path(path) / Path(filename)
+    path_to_save.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(path_to_save.absolute(), dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def count_iou(pred, y, num_classes=3):
     pred_labels = torch.argmax(pred, dim=1)  # [N, H, W]
 

@@ -1,5 +1,6 @@
 import math
 import os
+from contextlib import contextmanager
 
 import torch as tr
 
@@ -18,6 +19,10 @@ class Model:
         self.loss = None
         self.train_loss = []
         self.val_loss = []
+
+        self.ema_decay = getattr(arg, "ema_decay", 0.9999)
+        self.ema = None
+        self.ema_step = 0
 
     def try_load_prev_chkpt(self):
         try:
@@ -48,6 +53,11 @@ class Model:
             self.prepare_study()
             self.train_loss, self.val_loss = [], []
             return 0, float("inf")
+
+        ema = ckpt.get("ema")
+        self.ema = {name: value.to(self.device) for name, value in ema.items()}
+        self.ema_step = ckpt.get("ema_step", 0)
+
         self.train_loss = ckpt.get("train_loss", [])
         self.val_loss = ckpt.get("val_loss", [])
 
@@ -65,9 +75,51 @@ class Model:
             time_emb_dim=self.arg.time_emb,
             use_transpose=self.arg.transpose,
         ).to(self.device)
+        self._init_ema()
         self.diffusion = Diffusion(steps=self.arg.steps, device=self.device)
         self.optim = tr.optim.AdamW(self.model.parameters(), lr=self.arg.lr)
         self.loss = tr.nn.MSELoss()
+
+    def _init_ema(self):
+        self.ema = {
+            name: value.detach().clone()
+            for name, value in self.model.state_dict().items()
+        }
+        self.ema_step = 0
+
+    def _update_ema(self):
+        if self.ema is None:
+            self._init_ema()
+
+        self.ema_step += 1
+
+        # warm up first epoches
+        decay = min(self.ema_decay, (1 + self.ema_step) / (10 + self.ema_step))
+
+        with tr.no_grad():
+            for name, value in self.model.state_dict().items():
+                ema_value = self.ema[name]
+                if value.is_floating_point():
+                    ema_value.mul_(decay).add_(value.detach(), alpha=1 - decay)
+                else:
+                    ema_value.copy_(value)
+
+    @contextmanager
+    def _use_ema(self):
+        """Подменяет веса модели на EMA на время генерации."""
+        if self.ema is None:
+            yield
+            return
+
+        backup = {
+            name: value.detach().clone()
+            for name, value in self.model.state_dict().items()
+        }
+        self.model.load_state_dict(self.ema)
+        try:
+            yield
+        finally:
+            self.model.load_state_dict(backup)
 
     def _noise_loss(self, x0):
         batch_size = x0.size(0)
@@ -88,12 +140,43 @@ class Model:
                 total_samples += x0.size(0)
         return total_loss / total_samples if total_samples else float("nan")
 
+    @tr.no_grad()
+    def _estimate_x0(self, x_t, t):
+        alpha_prod = Diffusion._extract(self.diffusion.alpha_prod, t, x_t)
+        eps = self.model(x_t, t)
+        return ((x_t - (1 - alpha_prod).sqrt() * eps) / alpha_prod.sqrt()).clamp(-1, 1)
+
+    @tr.no_grad()
+    def _reverse_deterministic(self, x_t, start_t):
+        x = x_t
+        for step in reversed(range(start_t + 1)):
+            t = tr.full((x.size(0),), step, device=self.device, dtype=tr.long)
+            beta_t = Diffusion._extract(self.diffusion.beta, t, x)
+            alpha_t = Diffusion._extract(self.diffusion.alpha, t, x)
+            alpha_prod_t = Diffusion._extract(self.diffusion.alpha_prod, t, x)
+            eps = self.model(x, t)
+            x = (x - beta_t / (1 - alpha_prod_t).sqrt() * eps) / alpha_t.sqrt()
+        return x.clamp(-1, 1)
+
+    @tr.no_grad()
+    def reconstruct(self, x0, timestep):
+        t = tr.full((x0.size(0),), timestep, device=self.device, dtype=tr.long)
+        x_t = self.diffusion.q_sample(x0, t)
+
+        with self._use_ema():
+            self.model.eval()
+            x0_hat = self._estimate_x0(x_t, t)
+            recon = self._reverse_deterministic(x_t, timestep)
+
+        return x_t, x0_hat, recon
+
     def test(self, examples_amount=16):
-        samples = self.diffusion.sample(
-            self.model,
-            shape=(examples_amount, self.arg.in_ch, self.arg.image_size, self.arg.image_size),
-            device=self.device,
-        )
+        with self._use_ema():
+            samples = self.diffusion.sample(
+                self.model,
+                shape=(examples_amount, self.arg.in_ch, self.arg.image_size, self.arg.image_size),
+                device=self.device,
+            )
         return RunResults(
             loss=[],
             iou=[],
@@ -115,6 +198,7 @@ class Model:
                 err = self._noise_loss(x0)
                 err.backward()
                 self.optim.step()
+                self._update_ema()
                 total_loss += err.item() * x0.size(0)
                 total_samples += x0.size(0)
 
@@ -157,6 +241,8 @@ class Model:
             "optimizer": self.optim.state_dict(),
             "train_loss": self.train_loss,
             "val_loss": self.val_loss,
+            "ema": self.ema,
+            "ema_step": self.ema_step,
             "config": {
                 "in_channels": self.arg.in_ch,
                 "out_channels": self.arg.in_ch,
