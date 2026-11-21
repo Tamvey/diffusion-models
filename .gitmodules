@@ -1,0 +1,3 @@
+[submodule "third_party/UDT"]
+	path = third_party/UDT
+	url = https://github.com/JN-Yun/UDT
