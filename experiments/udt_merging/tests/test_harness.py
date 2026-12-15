@@ -14,7 +14,7 @@ udt_env.add_udt_path()
 
 import models.UDT as M  # noqa: E402
 from hooks import MergeRecorder  # noqa: E402
-from sharpness import laplacian_var_map, sharpness_at  # noqa: E402
+from sharpness import grad_energy_map, laplacian_var_map, sharpness_at  # noqa: E402
 
 
 def tiny_model():
@@ -93,18 +93,22 @@ def check_restore_on_error():
 def check_sharpness():
     flat = torch.zeros(3, 256, 256)
     assert laplacian_var_map(flat).abs().max() < 1e-6
+    assert grad_energy_map(flat).abs().max() < 1e-6
 
     checker = torch.zeros(3, 256, 256)
     checker[:, 0:16, 0:16] = 1.0
     sm = laplacian_var_map(checker)
+    gm = grad_energy_map(checker)
     assert sm.shape == (16, 16)
+    assert gm.shape == (16, 16)
     assert sm[0, 0] > 1e-3, sm[0, 0]
+    assert gm[0, 0] > 1e-3, gm[0, 0]
     assert sm[10, 10] < 1e-6
 
     pos = torch.tensor([[0, 0], [10, 10]])
     vals = sharpness_at(sm, pos)
     assert vals[0] > vals[1]
-    print("  sharpness OK: карта 16x16, индексация по позициям работает")
+    print("  sharpness OK: обе карты 16x16, индексация работает")
 
 
 if __name__ == "__main__":

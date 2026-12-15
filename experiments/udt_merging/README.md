@@ -35,6 +35,17 @@ python analyze_h2.py --data results/run01.npz
 python plots.py      --data results/run01.npz
 ```
 
+Проверка H1 на второй метрике резкости:
+
+```bash
+python collect.py --n_images 200 \
+    --t_grid 0.9,0.7,0.5,0.3,0.1 \
+    --out results/run01_grad.npz
+python analyze_h1.py --data results/run01_grad.npz --sharp-key sharp
+python analyze_h1.py --data results/run01_grad.npz --sharp-key sharp_grad
+python plots.py      --data results/run01_grad.npz
+```
+
 Быстрая проверка без VAE и сети:
 
 ```bash
@@ -47,7 +58,7 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 |---|---|
 | `udt_env.py` | пути и `sys.path` до апстрима |
 | `hooks.py` | перехват `bipartite_soft_matching`, позиции токенов, индексы слияний |
-| `sharpness.py` | карта резкости 16×16 по лапласиану |
+| `sharpness.py` | карты резкости 16×16: лапласиан и градиент |
 | `data.py` | ImageNet val из parquet + кэш тензоров |
 | `collect.py` | сбор данных по сетке `t` |
 | `stats_utils.py` | группы, z-score, бутстрэп, перестановки, Cohen's d |
@@ -66,7 +77,8 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 | `t` | float32 | уровень шума |
 | `layer` | int16 | слой энкодера (1..12) |
 | `py`, `px` | int8 | координаты в сетке 16×16 |
-| `sharp` | float32 | резкость патча 16×16 px |
+| `sharp` | float32 | резкость патча: дисперсия лапласиана |
+| `sharp_grad` | float32 | резкость патча: средняя норма градиента |
 | `sim` | float32 | max cosine similarity к другому набору |
 | `absorbed` | bool | поглощён ли токен |
 
@@ -79,11 +91,26 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 | `p_dy`, `p_dx` | int8 | координаты принимающего токена |
 | `p_dist` | float32 | расстояние в сетке |
 
-`meta` — JSON с чекпоинтом, числом картинок, сеткой `t`, сидом, слоями и
-флагом `no_vae`.
+`meta` — JSON с чекпоинтом, числом картинок, сеткой `t`, сидом, слоями,
+списком метрик резкости и флагом `no_vae`.
 
 `analyze_h2.py` пишет рядом `results/*_h2.npz`: `dist`, `dist_null` (один
 нулевой набор расстояний), `layer`, `img`, `null_means`.
+
+## Вторая метрика (exploratory)
+
+`sharp` — дисперсия лапласиана, `sharp_grad` — средняя норма градиента.
+Это проверка после основного H1, а не вторая пре-регистрированная гипотеза.
+
+На `run01_grad.npz` обе метрики дают отрицательный эффект, gradient — сильнее:
+
+| Метрика | Cohen's d | 95% CI | p | OR на 1 SD |
+|---|---|---|---|---|
+| лапласиан | −0.067 | [−0.088; −0.046] | 0.0033 | 0.928 |
+| градиент | −0.219 | [−0.240; −0.196] | 0.0033 | 0.797 |
+
+Тренд по `t` у градиента: −0.316 (t=0.1), −0.308, −0.255, −0.158, −0.056
+(t=0.9). График: `results/figs/h1_metric_compare.png`.
 
 ## Как устроен перехват
 

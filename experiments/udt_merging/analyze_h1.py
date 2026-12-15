@@ -18,11 +18,13 @@ def load(path: str):
     return d, json.loads(str(d["meta"]))
 
 
-def build(d):
+def build(d, sharp_key="sharp"):
+    if sharp_key not in d:
+        raise SystemExit(f"В файле нет ключа {sharp_key!r}")
     img = d["img"].astype(np.int64)
     t = d["t"].astype(np.float64)
     layer = d["layer"].astype(np.int64)
-    sharp = d["sharp"].astype(np.float64)
+    sharp = d[sharp_key].astype(np.float64)
     sim = d["sim"].astype(np.float64)
     absorbed = d["absorbed"].astype(bool)
 
@@ -78,16 +80,17 @@ def boot_by_image(values, ns, img, per_group_img, n_boot=800, seed=0):
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--data", required=True)
+    p.add_argument("--sharp-key", default="sharp", choices=["sharp", "sharp_grad"])
     p.add_argument("--n_boot", type=int, default=800)
     p.add_argument("--n_perm", type=int, default=300)
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
     raw, meta = load(args.data)
-    D = build(raw)
+    D = build(raw, args.sharp_key)
     x, flag, grp, img = D["sharp_z"], D["absorbed"], D["grp"], D["img"]
 
-    print("=== H1: резкость vs поглощение ===")
+    print(f"=== H1: резкость ({args.sharp_key}) vs поглощение ===")
     print(f"строк: {len(x):,} | картинок: {len(np.unique(img))} | t: "
           f"{sorted(round(v, 2) for v in set(D['t'].tolist()))}")
 

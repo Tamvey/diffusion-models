@@ -19,7 +19,7 @@ udt_env.add_udt_path()
 
 from data import default_parquet, load_parquet_images  # noqa: E402
 from hooks import MergeRecorder  # noqa: E402
-from sharpness import laplacian_var_map, sharpness_at  # noqa: E402
+from sharpness import grad_energy_map, laplacian_var_map, sharpness_at  # noqa: E402
 
 
 def build_model(ckpt: str, device: str):
@@ -89,8 +89,11 @@ def main() -> None:
         latents = encode_latents(images, device)
 
     sharp_maps = torch.stack([laplacian_var_map(im) for im in images])
+    grad_maps = torch.stack([grad_energy_map(im) for im in images])
 
-    rows = {k: [] for k in ("img", "t", "layer", "py", "px", "sharp", "sim", "absorbed")}
+    rows = {k: [] for k in (
+        "img", "t", "layer", "py", "px", "sharp", "sharp_grad", "sim", "absorbed"
+    )}
     pairs = {k: [] for k in ("img", "t", "layer", "sy", "sx", "dy", "dx", "dist")}
 
     t_start = time.time()
@@ -108,12 +111,14 @@ def main() -> None:
                 for ev in rec.events:
                     pos = ev.eligible_pos[0].long().cpu()
                     sharp = sharpness_at(sharp_maps[i], pos).numpy()
+                    sharp_grad = sharpness_at(grad_maps[i], pos).numpy()
                     rows["img"].append(np.full(len(pos), i, dtype=np.int32))
                     rows["t"].append(np.full(len(pos), t, dtype=np.float32))
                     rows["layer"].append(np.full(len(pos), ev.layer, dtype=np.int16))
                     rows["py"].append(pos[:, 0].numpy().astype(np.int8))
                     rows["px"].append(pos[:, 1].numpy().astype(np.int8))
                     rows["sharp"].append(sharp.astype(np.float32))
+                    rows["sharp_grad"].append(sharp_grad.astype(np.float32))
                     rows["sim"].append(ev.eligible_sim[0].cpu().numpy().astype(np.float32))
                     rows["absorbed"].append(ev.absorbed[0].cpu().numpy())
 
@@ -141,6 +146,7 @@ def main() -> None:
         "seed": args.seed,
         "num_seg": model.num_seg,
         "merge_layers": rec.merge_layers,
+        "sharpness": ["laplacian_var", "grad_energy"],
         "no_vae": args.no_vae,
     }
     arrays.update(p_arrays)
