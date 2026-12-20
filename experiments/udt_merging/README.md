@@ -64,6 +64,7 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 | `stats_utils.py` | группы, z-score, бутстрэп, перестановки, Cohen's d |
 | `analyze_h1.py` | H1: d, OR, перестановочный нуль, Spearman/AUC |
 | `analyze_h2.py` | H2: расстояния `src → dst` и нуль |
+| `compare_seeds.py` | сравнение H1/H2 для `seed=0` и `seed=1` |
 | `plots.py` | графики в `results/figs/` |
 | `tests/test_harness.py` | офлайн-проверка хука, геометрии и отбора |
 
@@ -111,6 +112,29 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 
 Тренд по `t` у градиента: −0.316 (t=0.1), −0.308, −0.255, −0.158, −0.056
 (t=0.9). График: `results/figs/h1_metric_compare.png`.
+
+## Репликация на второй выборке
+
+```bash
+python collect.py --n_images 200 \
+    --t_grid 0.9,0.7,0.5,0.3,0.1 \
+    --seed 1 \
+    --out results/run02.npz
+python analyze_h1.py --data results/run02.npz --sharp-key sharp
+python analyze_h1.py --data results/run02.npz --sharp-key sharp_grad
+python analyze_h2.py --data results/run02.npz
+python compare_seeds.py
+```
+
+`compare_seeds.py` пишет `results/replication.md` и
+`results/figs/h1_replication.png`. Сводка:
+
+| seed | лапласиан, d | градиент, d | H2, среднее |
+|---|---|---|---|
+| 0 | −0.067 | −0.219 | 1.557 |
+| 1 | −0.059 | −0.206 | 1.553 |
+
+Знак, порядок эффекта и выводы H1/H2 на второй выборке сохраняются.
 
 ## Как устроен перехват
 
