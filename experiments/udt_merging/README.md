@@ -65,6 +65,7 @@ python collect.py --n_images 3 --t_grid 0.5 --no_vae --out results/smoke.npz
 | `analyze_h1.py` | H1: d, OR, перестановочный нуль, Spearman/AUC |
 | `analyze_h2.py` | H2: расстояния `src → dst` и нуль |
 | `compare_seeds.py` | сравнение H1/H2 для `seed=0` и `seed=1` |
+| `overlay_merges.py` | overlay слияний `src → dst` на реальные изображения |
 | `plots.py` | графики в `results/figs/` |
 | `tests/test_harness.py` | офлайн-проверка хука, геометрии и отбора |
 
@@ -135,6 +136,17 @@ python compare_seeds.py
 | 1 | −0.059 | −0.206 | 1.553 |
 
 Знак, порядок эффекта и выводы H1/H2 на второй выборке сохраняются.
+
+## Overlay слияний
+
+```bash
+python overlay_merges.py --data results/run01.npz \
+    --images 0,1,2 --t 0.5 --layer 1
+```
+
+Рисует исходное изображение с сеткой 16×16: красные патчи — поглощённые
+токены (`src`), синие — принимающие (`dst`), стрелки — пары слияния.
+Результат: `results/figs/h2_overlay.png`.
 
 ## Как устроен перехват
 
