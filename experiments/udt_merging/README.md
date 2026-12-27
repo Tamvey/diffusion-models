@@ -159,3 +159,37 @@ python overlay_merges.py --data results/run01.npz \
 `tests/test_harness.py` проверяет 256 → 112 токенов, отсутствие потерь и
 дублей позиций, совпадение `absorbed` с top-r по `sim`, снятие хука при
 исключении и индексацию карты резкости.
+
+## Источники
+
+U-Net и DDPM — в [`src/diffusion_models/README.md`](../../src/diffusion_models/README.md#references).
+
+```bibtex
+@inproceedings{peebles2023dit,
+  title={Scalable Diffusion Models with Transformers},
+  author={Peebles, William and Xie, Saining},
+  booktitle={Proceedings of the IEEE/CVF International Conference on Computer Vision},
+  year={2023}
+}
+
+@inproceedings{tian2024udit,
+  title={U-DiTs: Downsample Tokens in U-Shaped Diffusion Transformers},
+  author={Tian, Yuchuan and Tu, Zhijun and Chen, Hanting and Hu, Jie and Xu, Chao and Wang, Yunhe},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2024}
+}
+
+@inproceedings{bolya2023tome,
+  title={Token Merging: Your ViT But Faster},
+  author={Bolya, Daniel and Fu, Cheng-Yang and Dai, Xiaoliang and Zhang, Peizhao and Feichtenhofer, Christoph and Hoffman, Judy},
+  booktitle={International Conference on Learning Representations},
+  year={2023}
+}
+
+@article{yun2026udt,
+  title={UDT: Reconciling U-Nets and Diffusion Transformers with Data-Adaptive Token Reduction},
+  author={Yun, Junno and Al{\c{c}}alar, Ya{\c{s}}ar Utku and Ak{\c{c}}akaya, Mehmet},
+  journal={arXiv preprint arXiv:2608.01298},
+  year={2026}
+}
+```

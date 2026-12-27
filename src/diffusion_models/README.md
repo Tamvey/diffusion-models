@@ -107,3 +107,11 @@ python3 -m src.diffusion_models.ddpm.test \
   booktitle={MICCAI},
   year={2015}
 }
+
+@inproceedings{ho2020ddpm,
+  title={Denoising Diffusion Probabilistic Models},
+  author={Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},
+  booktitle={Advances in Neural Information Processing Systems},
+  year={2020}
+}
+```

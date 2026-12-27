@@ -16,6 +16,7 @@ from lxml import etree
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
@@ -177,6 +178,13 @@ def add_textbox(slide, left, top, width, height, paragraphs,
     return box
 
 
+def add_source_note(slide, text, color=GRAY, top=5.40, size=6.8, left=0.55):
+    add_textbox(
+        slide, Inches(left), Inches(top), Inches(9.2 - left), Inches(0.16),
+        [{"text": text, "size": size, "color": color}],
+    )
+
+
 def fill_title_slide(slide) -> None:
     set_paragraphs(title_shape(slide), [
         {"text": "От U-Net к UDT:", "size": 32, "bold": True, "color": WHITE},
@@ -210,7 +218,7 @@ def fill_plan(slide) -> None:
          "size": 15.5, "bullet": True, "space_after": 9},
         {"text": "DiT и U-DiT: обзор архитектур; запуски — в работе",
          "size": 15.5, "bullet": True, "space_after": 9},
-        {"text": "UDT: token merging — гипотезы H1/H2 и эксперимент",
+        {"text": "UDT: token merging — гипотезы H1/H2, устойчивость и репликация",
          "size": 15.5, "bullet": True, "space_after": 0},
     ])
 
@@ -233,6 +241,8 @@ def fill_unet_arch(slide) -> None:
         {"text": "Loss: CrossEntropy; AdamW; метрика IoU",
          "size": 11.5, "bullet": True, "space_after": 0},
     ])
+    add_source_note(slide, "[1] Ronneberger et al., MICCAI 2015 · arXiv:1505.04597",
+                    color=WHITE, top=5.30)
 
 
 def fill_unet_results(slide) -> None:
@@ -260,22 +270,22 @@ def fill_unet_results(slide) -> None:
 
 def fill_ddpm_arch(slide) -> None:
     set_title(slide, "DDPM: архитектура и обучение")
-    set_paragraphs(body_shapes(slide)[0], [
-        {"text": "Прямой процесс: q(x_t | x_0) = N(√ᾱ_t · x_0, (1−ᾱ_t)·I) — постепенное зашумление",
-         "size": 14.5, "bullet": True, "space_after": 9},
-        {"text": "Обратный процесс: p_θ(x_{t−1} | x_t) — модель учится удалять шум за 1000 шагов",
-         "size": 14.5, "bullet": True, "space_after": 9},
+    clear_slide(slide)
+    add_picture_fit(
+        slide, ROOT / "experiments/udt_merging/results/figs/ddpm_formulas.png",
+        (Inches(0.70), Inches(1.16), Inches(8.6), Inches(2.38)),
+        border=WHITE, border_pt=0,
+    )
+    add_textbox(slide, Inches(0.80), Inches(3.76), Inches(8.4), Inches(1.05), [
         {"text": "Denoiser U-Net ε_θ(x_t, t): depth=3, base=64, time embedding 128, skip-connections",
-         "size": 14.5, "bullet": True, "space_after": 9},
-        {"text": "Loss = MSE(ε, ε_θ); AdamW, lr=2e-4, EMA весов; CIFAR-10 32×32",
-         "size": 14.5, "bullet": True, "space_after": 9},
-        {"text": "Генерация: x_T ~ N(0, I), затем 1000 обратных шагов",
-         "size": 14.5, "bullet": True, "space_after": 0},
+         "size": 10.5, "bullet": True, "space_after": 4},
+        {"text": "1000 шагов; AdamW, lr=2×10⁻⁴, EMA весов; CIFAR-10 32×32",
+         "size": 10.5, "bullet": True, "space_after": 4},
+        {"text": "Сеть предсказывает шум ε, а не само изображение.",
+         "size": 10.5, "bullet": True, "space_after": 0},
     ])
-    add_textbox(slide, Inches(0.75), Inches(3.95), Inches(7.5), Inches(0.55), [
-        {"text": "Ключевая идея: сеть предсказывает шум ε, а не само изображение.",
-         "size": 12.5, "italic": True, "color": GRAY},
-    ], align=PP_ALIGN.CENTER)
+    add_source_note(slide, "[2] Ho et al., NeurIPS 2020 · arXiv:2006.11239",
+                    top=4.88, left=0.80)
 
 
 def fill_ddpm_results(slide) -> None:
@@ -313,25 +323,23 @@ def fill_ddpm_results(slide) -> None:
 
 
 def fill_dit(slide) -> None:
-    set_title(slide, "DiT → U-DiT → UDT")
-    cards = body_shapes(slide)
-    set_paragraphs(cards[0], [
-        {"text": "DiT — Diffusion Transformer", "size": 15, "bold": True, "space_after": 5},
-        {"text": "Трансформер вместо U-Net: патчи латента = токены; adaLN-кондиционирование на t и класс.",
-         "size": 12, "space_after": 0},
-    ], anchor=MSO_ANCHOR.TOP)
-    set_paragraphs(cards[1], [
-        {"text": "U-DiT — U-образный DiT", "size": 15, "bold": True, "space_after": 5},
-        {"text": "Skip-connections между энкодером и декодером сохраняют пространственные детали; token merging в энкодере.",
-         "size": 12, "space_after": 0},
-    ], anchor=MSO_ANCHOR.TOP)
-    set_paragraphs(cards[2], [
-        {"text": "UDT = U-DiT + ToMe", "size": 19, "bold": True, "color": WHITE, "space_after": 8},
-        {"text": "Меньше токенов → меньше FLOPs на inference.", "size": 13.5, "color": WHITE, "space_after": 6},
-        {"text": "256 токенов → 112 за 12 слоёв (r=12 на слой).", "size": 13.5, "color": WHITE, "space_after": 8},
-        {"text": "Вопрос: какие токены модель сливает и где?", "size": 13.5, "color": WHITE, "space_after": 10},
-        {"text": "Запуски DiT/U-DiT — следующие шаги.", "size": 11, "color": LIGHT, "italic": True, "space_after": 0},
-    ], anchor=MSO_ANCHOR.MIDDLE)
+    fill_wide_result(
+        slide,
+        "DiT → U-DiT → UDT",
+        "Ключевое отличие: где сохраняется пространственная информация и сколько токенов идёт через блоки",
+        "architectures.png",
+        [
+            "DiT [3]: плоский трансформер, adaLN-Zero(t, y), N = 256 везде",
+            "U-DiT [4] Encoder: стек U_DiTBlock + Downsample (Conv + PixelUnshuffle)",
+            "U-DiT [4] Decoder: Upsample (Conv + PixelShuffle) + concat skip + Conv 1×1 + U_DiTBlock",
+            "UDT [5]: сетка 16×16, 14+14 UDTBlock, ToMe [6] r=12: 256 → 112, затем unmerge",
+        ],
+    )
+    add_source_note(
+        slide,
+        "[3] Peebles & Xie, ICCV 2023 · [4] Tian et al., NeurIPS 2024 · [5] Yun et al., 2026 · [6] Bolya et al., ICLR 2023",
+        top=5.42, size=6.5,
+    )
 
 
 def fill_udt_hypotheses(slide) -> None:
@@ -339,7 +347,8 @@ def fill_udt_hypotheses(slide) -> None:
     shapes = body_shapes(slide)
     # порядок OBJECT-плейсхолдеров: body1, subtitle1, body2, subtitle2
     set_paragraphs(shapes[1], [
-        {"text": "H1 · Какие токены сливаются?", "size": 15, "bold": True, "color": BLUE},
+        {"text": "H1 · Слияние предпочитает гладкие токены",
+         "size": 15, "bold": True, "color": BLUE},
     ])
     set_paragraphs(shapes[0], [
         {"text": "Слияние предпочитает гладкие, низкоинформативные токены.",
@@ -348,7 +357,8 @@ def fill_udt_hypotheses(slide) -> None:
          "size": 12.5, "bullet": True, "space_after": 0},
     ])
     set_paragraphs(shapes[3], [
-        {"text": "H2 · Где происходит слияние?", "size": 15, "bold": True, "color": RED},
+        {"text": "H2 · Слияние пространственно локально",
+         "size": 15, "bold": True, "color": RED},
     ])
     set_paragraphs(shapes[2], [
         {"text": "Пара src → dst пространственно локальна в сетке 16×16.",
@@ -358,72 +368,124 @@ def fill_udt_hypotheses(slide) -> None:
     ])
 
 
-def fill_udt_h1(slide) -> None:
-    set_title(slide, "UDT: метод и результаты H1")
-    drop_pics(slide)
-    add_picture_fit(slide, ROOT / "experiments/udt_merging/results/figs/h1_by_t.png",
-                    (Inches(0.50), Inches(1.02), Inches(5.04), Inches(4.20)),
-                    border=RGBColor(0xDD, 0xDD, 0xDD), border_pt=0.75)
-    set_paragraphs(body_shapes(slide)[0], [
-        {"text": "200 изображений ImageNet-val; VAE → латент 32×32; 5 уровней t = 0.1…0.9",
-         "size": 10.8, "bullet": True, "space_after": 5},
-        {"text": "1.14M токенов, 144k пар; ε фиксирован, один forward на (image, t)",
-         "size": 10.8, "bullet": True, "space_after": 5},
-        {"text": "H1: d = −0.067 [−0.088; −0.046], p = 0.0033 — гладкие сливаются чаще",
-         "size": 10.8, "bullet": True, "space_after": 5},
-        {"text": "Тренд по t: d(0.1) = −0.108 → d(0.9) ≈ 0; квинтили 0.175 → 0.113",
-         "size": 10.8, "bullet": True, "space_after": 5},
-        {"text": "Механизм: Spearman(sharp, sim) = −0.110; OR = 0.928 на 1 SD",
-         "size": 10.8, "bullet": True, "space_after": 0},
+def clear_slide(slide) -> None:
+    """Убирает все фигуры, кроме титульного плейсхолдера."""
+    title_el = title_shape(slide)._element
+    for sh in list(slide.shapes):
+        if sh._element is not title_el:
+            sh._element.getparent().remove(sh._element)
+
+
+def fill_wide_result(slide, title, subtitle, img_name, bullets):
+    set_title(slide, title)
+    clear_slide(slide)
+
+    add_textbox(slide, Inches(0.50), Inches(0.90), Inches(9.0), Inches(0.25), [
+        {"text": subtitle, "size": 9.5, "color": GRAY},
     ])
-    add_textbox(slide, Inches(0.55), Inches(5.08), Inches(5.0), Inches(0.42), [
-        {"text": "absorbed детерминированно = top-r по sim (совпадение 1.0000) → основной анализ: d и AUC, а не регрессия на sim.",
-         "size": 8, "italic": True, "color": GRAY},
-    ], align=PP_ALIGN.LEFT)
+    add_picture_fit(
+        slide, ROOT / "experiments/udt_merging/results/figs" / img_name,
+        (Inches(0.50), Inches(1.15), Inches(9.0), Inches(3.05)),
+        border=RGBColor(0xDD, 0xDD, 0xDD), border_pt=0.75,
+    )
+    card = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE,
+        Inches(0.50), Inches(4.28), Inches(9.0), Inches(1.12),
+    )
+    card.fill.solid()
+    card.fill.fore_color.rgb = WHITE
+    card.line.color.rgb = PURPLE
+    card.line.width = Pt(1)
+    paragraphs = [
+        {
+            "text": b, "size": 10.5, "bullet": True,
+            "space_after": 3 if i < len(bullets) - 1 else 0,
+        }
+        for i, b in enumerate(bullets)
+    ]
+    set_paragraphs(card, paragraphs, anchor=MSO_ANCHOR.MIDDLE,
+                   margins=(0.14, 0.14, 0.04, 0.04))
+
+
+def fill_udt_h1(slide) -> None:
+    fill_wide_result(
+        slide,
+        "UDT: H1 и проверка устойчивости",
+        "200 ImageNet-val × 5 уровней t · 1.14M токенов · 144k пар · ε фиксирован, cfg=1",
+        "h1_replication.png",
+        [
+            "Лапласиан: d = −0.067 [−0.088; −0.046], p = 0.0033, OR = 0.93 — гладкие сливаются чаще",
+            "Градиент (exploratory): d = −0.219 [−0.240; −0.196], OR = 0.80 — тот же знак, эффект сильнее",
+            "Репликация (seed=1): d = −0.059 (лапласиан), −0.206 (градиент); тренд по t сохраняется",
+        ],
+    )
+    add_source_note(slide, "[5] Yun et al., NeurIPS 2026 · [6] Bolya et al., ICLR 2023",
+                    top=5.42, size=6.5)
 
 
 def fill_udt_h2(slide) -> None:
-    set_title(slide, "UDT: результаты H2")
-    drop_pics(slide)
-    add_picture_fit(slide, ROOT / "experiments/udt_merging/results/figs/h2_hist.png",
-                    (Inches(0.50), Inches(1.03), Inches(2.77), Inches(2.06)),
-                    border=RGBColor(0xDD, 0xDD, 0xDD), border_pt=0.75)
-    add_picture_fit(slide, ROOT / "experiments/udt_merging/results/figs/h2_layers.png",
-                    (Inches(0.50), Inches(3.21), Inches(2.77), Inches(2.06)),
-                    border=RGBColor(0xDD, 0xDD, 0xDD), border_pt=0.75)
-    set_paragraphs(body_shapes(slide)[0], [
-        {"text": "Среднее расстояние src → dst = 1.56 клетки [1.54; 1.58]",
-         "size": 14.2, "bullet": True, "space_after": 10},
-        {"text": "Перестановочный нуль 7.77 ± 0.01; равномерное спаривание 8.33",
-         "size": 14.2, "bullet": True, "space_after": 10},
-        {"text": "75.3% пар ≤ 1.5 клетки; 89.6% пар ≤ 2.5 клетки",
-         "size": 14.2, "bullet": True, "space_after": 10},
-        {"text": "По слоям: 1.00 (L1) → 2.29 (L12), но всюду ≪ нуля",
-         "size": 14.2, "bullet": True, "space_after": 10},
-        {"text": "Вывод: слияние локально и адаптивно к контенту — local pooling, не глобальное смешивание",
-         "size": 14.2, "bullet": True, "space_after": 0},
-    ])
+    fill_wide_result(
+        slide,
+        "UDT: H2 и визуализация слияний",
+        "Красные — src (поглощённые), синие — dst (принимающие); 12 пар в слое, t = 0.5",
+        "h2_overlay.png",
+        [
+            "Среднее расстояние src → dst = 1.56 клетки [1.54; 1.58] против нуля 7.77; равномерное 8.33",
+            "75.3% пар ≤ 1.5 клетки; 89.6% ≤ 2.5; по слоям 1.00 (L1) → 2.29 (L12), всё ≪ нуля",
+            "Репликация (seed=1): 1.553 клетки, нуль 7.72 — content-adaptive local pooling",
+        ],
+    )
+    add_source_note(slide, "[5] Yun et al., NeurIPS 2026 · [6] Bolya et al., ICLR 2023",
+                    top=5.42, size=6.5)
 
 
 def fill_conclusions(slide) -> None:
     set_title(slide, "Выводы")
     set_paragraphs(body_shapes(slide)[0], [
         {"text": "U-Net: компактная реализация классической схемы; IoU 0.705 на Oxford-IIIT Pet",
-         "size": 14.8, "bullet": True, "space_after": 9},
-        {"text": "DDPM: U-Net-денойзер на CIFAR-10; val MSE ≈0.032 (лучший 0.0316), сэмплы передают класс-цветовую структуру",
-         "size": 14.8, "bullet": True, "space_after": 9},
-        {"text": "DiT/U-DiT: обзор готов; запуски и сравнение качества — следующий шаг",
-         "size": 14.8, "bullet": True, "space_after": 9},
-        {"text": "UDT: H1 и H2 подтверждены на 200 изображениях — модель сливает гладкие токены и делает это локально",
-         "size": 14.8, "bullet": True, "space_after": 9},
-        {"text": "Практический смысл: token merging — адаптивное прореживание избыточных областей, ускорение inference",
-         "size": 14.8, "bullet": True, "space_after": 9},
-        {"text": "Ограничения: 200 изображений, один чекпоинт, 5 значений t — выводы про этот режим",
-         "size": 13.5, "bullet": True, "color": GRAY, "space_after": 0},
+         "size": 14, "bullet": True, "space_after": 8},
+        {"text": "DDPM: val MSE ≈0.032 (лучший 0.0316); сэмплы передают класс-цветовую структуру",
+         "size": 14, "bullet": True, "space_after": 8},
+        {"text": "H1: гладкие токены сливаются чаще; эффект устойчив к градиентной метрике и seed=1",
+         "size": 14, "bullet": True, "space_after": 8},
+        {"text": "H2: слияние локально — 1.56 клетки против нуля 7.77; на seed=1 тоже 1.553",
+         "size": 14, "bullet": True, "space_after": 8},
+        {"text": "Token merging в UDT — адаптивное локальное прореживание избыточных областей",
+         "size": 14, "bullet": True, "space_after": 8},
+        {"text": "Ограничения: 200 изображений на выборку, один чекпоинт, 5 значений t",
+         "size": 13, "bullet": True, "color": GRAY, "space_after": 0},
     ])
     add_textbox(slide, Inches(0.6), Inches(4.62), Inches(7.4), Inches(0.40), [
         {"text": "Главный результат: merging в UDT — локальный и content-aware, а не случайный.",
          "size": 12.5, "italic": True, "color": BLUE},
+    ], align=PP_ALIGN.CENTER)
+
+
+def fill_sources(slide) -> None:
+    set_title(slide, "Источники")
+    clear_slide(slide)
+    entries = [
+        "[1] U-Net — Ronneberger, Fischer, Brox. «U-Net: Convolutional Networks "
+        "for Biomedical Image Segmentation». MICCAI 2015. arXiv:1505.04597",
+        "[2] DDPM — Ho, Jain, Abbeel. «Denoising Diffusion Probabilistic Models». "
+        "NeurIPS 2020. arXiv:2006.11239",
+        "[3] DiT — Peebles, Xie. «Scalable Diffusion Models with Transformers». "
+        "ICCV 2023. arXiv:2212.09748",
+        "[4] U-DiT — Tian, Tu, Chen, Hu, Xu, Wang. «U-DiTs: Downsample Tokens "
+        "in U-Shaped Diffusion Transformers». NeurIPS 2024. arXiv:2405.02730",
+        "[5] UDT — Yun, Alçalar, Akçakaya. «UDT: Reconciling U-Nets and Diffusion "
+        "Transformers with Data-Adaptive Token Reduction». NeurIPS 2026. "
+        "arXiv:2608.01298",
+        "[6] ToMe — Bolya, Fu, Dai, Zhang, Feichtenhofer, Hoffman. «Token Merging: "
+        "Your ViT But Faster». ICLR 2023. arXiv:2210.09461",
+    ]
+    add_textbox(
+        slide, Inches(0.65), Inches(1.05), Inches(8.7), Inches(3.8),
+        [{"text": t, "size": 10.0, "space_after": 4} for t in entries],
+    )
+    add_textbox(slide, Inches(0.55), Inches(4.92), Inches(9.0), Inches(0.25), [
+        {"text": "Код UDT: third_party/UDT (Yun et al., 2026) · шаблон презентации: ИТМО",
+         "size": 8, "color": GRAY},
     ], align=PP_ALIGN.CENTER)
 
 
@@ -447,15 +509,16 @@ def main() -> None:
     plan = prs.slides[1]
     unet_arch = prs.slides[2]
     udt_hyp = prs.slides[3]
-    dit = prs.slides[4]
     ddpm_arch = prs.slides[5]
-    udt_h1 = prs.slides[6]
     unet_res = prs.slides[7]
     ddpm_res = prs.slides[8]
     thanks = prs.slides[11]
 
+    dit = duplicate_slide(prs, unet_res, drop_pictures=True)
+    udt_h1 = duplicate_slide(prs, unet_res, drop_pictures=True)
     udt_h2 = duplicate_slide(prs, unet_res, drop_pictures=True)
     conclusions = duplicate_slide(prs, ddpm_arch, drop_pictures=False)
+    sources = duplicate_slide(prs, ddpm_arch, drop_pictures=False)
 
     fill_title_slide(title_slide)
     fill_plan(plan)
@@ -468,13 +531,14 @@ def main() -> None:
     fill_udt_h1(udt_h1)
     fill_udt_h2(udt_h2)
     fill_conclusions(conclusions)
+    fill_sources(sources)
     fill_thanks(thanks)
 
-    delete_slides(prs, [9, 10, 12, 13, 14])
+    delete_slides(prs, [4, 6, 9, 10, 12, 13, 14])
 
     ordered = [
         title_slide, plan, unet_arch, unet_res, ddpm_arch, ddpm_res,
-        dit, udt_hyp, udt_h1, udt_h2, conclusions, thanks,
+        dit, udt_hyp, udt_h1, udt_h2, conclusions, sources, thanks,
     ]
     reorder_slides(prs, ordered)
 
